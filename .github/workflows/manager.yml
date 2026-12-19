@@ -16,8 +16,7 @@ jobs:
       - name: Clone KernelSU-Next (next-susfs)
         run: |
           GH="github.com"
-          git clone --depth=1 "https://${GH}/KernelSU-Next/KernelSU-Next.git" -b next-susfs ksu
-
+          git clone --depth=1 "https://${GH}/KernelSU-Next/KernelSU-Next.git" -b next ksu
       - name: Build Manager APK
         run: |
           cd ksu/manager
