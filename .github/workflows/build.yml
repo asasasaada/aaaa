@@ -1,0 +1,91 @@
+name: Build GKI 5.10.269 KSU-Next SUSFS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl python3 build-essential bc bison flex libssl-dev libelf-dev cpio kmod rsync zip
+
+      - name: Install repo tool
+        run: |
+          mkdir -p ~/.bin
+          curl https://googleapis.com > ~/.bin/repo
+          chmod a+rx ~/.bin/repo
+          echo "$HOME/.bin" >> $GITHUB_PATH
+
+      - name: Init & Sync AOSP GKI common-android12-5.10
+        run: |
+          mkdir gki && cd gki
+          git config --global user.name "builder"
+          git config --global user.email "builder@example.com"
+          repo init -u https://googlesource.com -b common-android12-5.10 --depth=1
+          repo sync -c -j$(nproc) --no-tags --no-clone-bundle
+
+      - name: Checkout exact commit 98cab853a140 & Toolchain r563880c
+        run: |
+          cd gki/common
+          git fetch --depth=100 origin android12-5.10
+          git checkout 98cab853a140 || true
+          cd ../prebuilts/clang/host/linux-x86
+          if [ ! -d "clang-r563880c" ]; then
+            git clone --depth=1 https://googlesource.com -b main clang-tmp
+            mv clang-tmp/clang-r563880c . || true
+            rm -rf clang-tmp
+          fi
+
+      - name: Integrate KernelSU-Next & SUSFS
+        run: |
+          cd gki/common
+          curl -LSs "https://githubusercontent.com" | bash -s next-susfs
+          git clone --depth=1 https://gitlab.com -b gki-android12-5.10 ../susfs4ksu
+          cp ../susfs4ksu/kernel_patches/fs/* fs/
+          cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
+          patch -p1 < ../susfs4ksu/kernel_patches/50_add_susfs_in_gki-android12-5.10.patch || true
+
+      - name: Configure Defconfig
+        run: |
+          cd gki/common
+          cat << 'EOF' >> arch/arm64/configs/gki_defconfig
+          CONFIG_KSU=y
+          CONFIG_KSU_SUSFS=y
+          CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT=y
+          CONFIG_KSU_SUSFS_SUS_PATH=y
+          CONFIG_KSU_SUSFS_SUS_MOUNT=y
+          CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT=y
+          CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT=y
+          CONFIG_KSU_SUSFS_SUS_KSTAT=y
+          CONFIG_KSU_SUSFS_SUS_OVERLAYFS=y
+          CONFIG_KSU_SUSFS_TRY_UMOUNT=y
+          CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT=y
+          CONFIG_KSU_SUSFS_SPOOF_UNAME=y
+          CONFIG_KSU_SUSFS_ENABLE_LOG=y
+          CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
+          CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
+          CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
+          CONFIG_KSU_SUSFS_SUS_SU=y
+          EOF
+
+      - name: Build Kernel Image
+        run: |
+          cd gki
+          CLANG_DIR=$(ls -d prebuilts/clang/host/linux-x86/clang-r* | sort -V | tail -n 1)
+          export PATH="$PWD/$CLANG_DIR/bin:$PWD/build/build-tools/path/linux-x86:$PATH"
+          make -C common O=$PWD/out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
+          make -C common O=$PWD/out ARCH=arm64 LLVM=1 LLVM_IAS=1 -j$(nproc) Image
+
+      - name: Upload Image Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gki-5.10.269-ksu-susfs-Image
+          path: gki/out/arch/arm64/boot/Image
