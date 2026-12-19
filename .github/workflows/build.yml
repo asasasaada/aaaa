@@ -19,8 +19,9 @@ jobs:
         run: |
           mkdir -p gki && cd gki
           AOSP="android.googlesource.com"
-          git clone --depth=100 "https://${AOSP}/kernel/common" -b common-android12-5.10 common
+          git clone --depth=100 "https://${AOSP}/kernel/common" -b android12-5.10-lts common || git clone --depth=100 "https://${AOSP}/kernel/common" -b android12-5.10 common
           cd common
+          git fetch --depth=200 origin 98cab853a140 || true
           git checkout 98cab853a140 || true
           cd ..
           mkdir -p prebuilts/clang/host/linux-x86
