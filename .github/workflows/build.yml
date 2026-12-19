@@ -42,6 +42,9 @@ jobs:
         run: |
           cd gki/common
           cat << 'EOF' >> arch/arm64/configs/gki_defconfig
+          CONFIG_LTO_NONE=y
+          CONFIG_LTO_CLANG_FULL=n
+          CONFIG_LTO_CLANG_THIN=n
           CONFIG_KSU=y
           CONFIG_KSU_SUSFS=y
           CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT=y
