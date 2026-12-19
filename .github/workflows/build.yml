@@ -22,7 +22,7 @@ jobs:
           mkdir -p gki && cd gki
           git clone --depth=100 https://googlesource.com -b common-android12-5.10 common
           cd common
-          git checkout 98cab853a140 || true
+          git checkout 98cab853a140 || true  
           cd ..
           mkdir -p prebuilts/clang/host/linux-x86
           git clone --depth=1 https://googlesource.com -b main clang-tmp
