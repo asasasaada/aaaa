@@ -20,23 +20,27 @@ jobs:
       - name: Clone AOSP Kernel & Toolchain
         run: |
           mkdir -p gki && cd gki
-          git clone --depth=100 https://googlesource.com -b common-android12-5.10 common
+          AOSP="https://googlesource.com"
+          git clone --depth=100 "https://${AOSP}/kernel/common" -b common-android12-5.10 common
           cd common
-          git checkout 98cab853a140 || true  
+          git checkout 98cab853a140 || true
           cd ..
           mkdir -p prebuilts/clang/host/linux-x86
-          git clone --depth=1 https://googlesource.com -b main clang-tmp
+          git clone --depth=1 "https://${AOSP}/platform/prebuilts/clang/host/linux-x86" -b main clang-tmp
           mv clang-tmp/clang-r563880c prebuilts/clang/host/linux-x86/ || mv clang-tmp/clang-r* prebuilts/clang/host/linux-x86/
           rm -rf clang-tmp
 
       - name: Integrate KernelSU-Next & SUSFS
         run: |
           cd gki/common
-          curl -LSs "https://githubusercontent.com" | bash -s next-susfs
-          git clone --depth=1 https://gitlab.com -b gki-android12-5.10 ../susfs4ksu
+          GH="https://githubusercontent.com"
+          GL="gitlab.com"
+          curl -LSs "https://${GH}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s next-susfs
+          git clone --depth=1 "https://${GL}/simonpunk/susfs4ksu.git" -b gki-android12-5.10 ../susfs4ksu
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
           patch -p1 < ../susfs4ksu/kernel_patches/50_add_susfs_in_gki-android12-5.10.patch || true
+
 
       - name: Configure Defconfig
         run: |
