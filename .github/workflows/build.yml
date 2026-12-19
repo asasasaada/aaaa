@@ -14,7 +14,7 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git curl python3 build-essential bc bison flex libssl-dev libelf-dev cpio kmod rsync zip lz4 pahole
+          sudo apt-get install -y git curl python3 build-essential bc bison flex libssl-dev libelf-dev cpio kmod rsync zip lz4 pahole gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
       - name: Clone AOSP Kernel & Toolchain
         run: |
           mkdir -p gki && cd gki
@@ -65,8 +65,8 @@ jobs:
           cd gki
           CLANG_DIR=$(ls -d prebuilts/clang/host/linux-x86/clang-r* | sort -V | tail -n 1)
           export PATH="$PWD/$CLANG_DIR/bin:$PATH"
-          make -C common O=$PWD/out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
-          make -C common O=$PWD/out ARCH=arm64 LLVM=1 LLVM_IAS=1 -j$(nproc) Image
+          make -C common O=$PWD/out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1 gki_defconfig
+          make -C common O=$PWD/out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1 -j$(nproc) Image
       - name: Upload Image Artifact
         uses: actions/upload-artifact@v4
         with:
