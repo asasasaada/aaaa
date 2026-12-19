@@ -1,8 +1,8 @@
-name: Build Xiaomi Sky 5.10 KSU-Next SUSFS
+# build.yml
 
+name: Build Xiaomi Sky 5.10 KSU-Next SUSFS
 on:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -19,12 +19,10 @@ jobs:
           sudo swapon /swapfile2
           free -h
           df -h
-
       - name: Install Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y git curl python3 build-essential bc bison flex libssl-dev libelf-dev cpio kmod rsync zip lz4 pahole gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
-
       - name: Clone Xiaomi Sky Kernel & AOSP Toolchain
         run: |
           mkdir -p gki && cd gki
@@ -35,8 +33,7 @@ jobs:
           git clone --depth=1 "https://${AOSP}/platform/prebuilts/clang/host/linux-x86" -b main clang-tmp
           mv clang-tmp/clang-r563880c prebuilts/clang/host/linux-x86/ || mv clang-tmp/clang-r* prebuilts/clang/host/linux-x86/
           rm -rf clang-tmp
-
-      - name: Integrate KernelSU-Next & SUSFS
+      - name: Integrate KernelSU-Next & SUSFS & Bypass Module Version Check
         run: |
           cd gki/common
           GH="raw.githubusercontent.com"
@@ -46,13 +43,16 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
           patch -p1 < ../susfs4ksu/kernel_patches/50_add_susfs_in_gki-android12-5.10.patch || true
-
+          sed -i 's/return -ENOEXEC;/return 0;/g' kernel/module.c
       - name: Configure Kernel with orig_config
         run: |
           mkdir -p gki/out
           cp orig_config gki/out/.config
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/# CONFIG_LOCALVERSION_AUTO is not set/' gki/out/.config
+          sed -i 's/^CONFIG_MODVERSIONS=y/# CONFIG_MODVERSIONS is not set/' gki/out/.config
+          sed -i 's/^CONFIG_MODULE_SCMVERSION=y/# CONFIG_MODULE_SCMVERSION is not set/' gki/out/.config
           cat << 'EOF' >> gki/out/.config
+          CONFIG_MODULE_FORCE_LOAD=y
           CONFIG_KSU=y
           CONFIG_KSU_SUSFS=y
           CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT=y
@@ -71,7 +71,6 @@ jobs:
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
           CONFIG_KSU_SUSFS_SUS_SU=y
           EOF
-
       - name: Build Kernel Image
         run: |
           cd gki
@@ -79,9 +78,10 @@ jobs:
           export PATH="$PWD/$CLANG_DIR/bin:$PATH"
           make -C common O=$PWD/out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1 olddefconfig
           make -C common O=$PWD/out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1 -j$(nproc) Image
-
       - name: Upload Image Artifact
         uses: actions/upload-artifact@v4
         with:
           name: sky-5.10-ksu-susfs-Image
           path: gki/out/arch/arm64/boot/Image
+
+
