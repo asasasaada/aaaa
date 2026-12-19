@@ -1,8 +1,8 @@
-name: Build GKI 5.10.269 KSU-Next SUSFS
+# build.yml
 
+name: Build GKI 5.10.269 KSU-Next SUSFS
 on:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -11,16 +11,14 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           df -h
-
       - name: Install Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y git curl python3 build-essential bc bison flex libssl-dev libelf-dev cpio kmod rsync zip lz4 pahole
-
       - name: Clone AOSP Kernel & Toolchain
         run: |
           mkdir -p gki && cd gki
-          AOSP="https://googlesource.com"
+          AOSP="android.googlesource.com"
           git clone --depth=100 "https://${AOSP}/kernel/common" -b common-android12-5.10 common
           cd common
           git checkout 98cab853a140 || true
@@ -29,19 +27,16 @@ jobs:
           git clone --depth=1 "https://${AOSP}/platform/prebuilts/clang/host/linux-x86" -b main clang-tmp
           mv clang-tmp/clang-r563880c prebuilts/clang/host/linux-x86/ || mv clang-tmp/clang-r* prebuilts/clang/host/linux-x86/
           rm -rf clang-tmp
-
       - name: Integrate KernelSU-Next & SUSFS
         run: |
           cd gki/common
-          GH="https://githubusercontent.com"
+          GH="raw.githubusercontent.com"
           GL="gitlab.com"
           curl -LSs "https://${GH}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s next-susfs
           git clone --depth=1 "https://${GL}/simonpunk/susfs4ksu.git" -b gki-android12-5.10 ../susfs4ksu
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
           patch -p1 < ../susfs4ksu/kernel_patches/50_add_susfs_in_gki-android12-5.10.patch || true
-
-
       - name: Configure Defconfig
         run: |
           cd gki/common
@@ -64,7 +59,6 @@ jobs:
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
           CONFIG_KSU_SUSFS_SUS_SU=y
           EOF
-
       - name: Build Kernel Image
         run: |
           cd gki
@@ -72,9 +66,10 @@ jobs:
           export PATH="$PWD/$CLANG_DIR/bin:$PATH"
           make -C common O=$PWD/out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
           make -C common O=$PWD/out ARCH=arm64 LLVM=1 LLVM_IAS=1 -j$(nproc) Image
-
       - name: Upload Image Artifact
         uses: actions/upload-artifact@v4
         with:
           name: gki-5.10.269-ksu-susfs-Image
           path: gki/out/arch/arm64/boot/Image
+
+
