@@ -79,7 +79,7 @@ jobs:
           export PATH="$PWD/$CLANG_DIR/bin:$PATH"
           make -C common O=$PWD/out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1 olddefconfig
           make -C common O=$PWD/out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1 -j$(nproc) Image modules
-          make -C common O=$PWD/out ARCH=arm64 INSTALL_MOD_PATH=$PWD/modules_out INSTALL_MOD_STRIP=1 modules_install
+          make -C common O=$PWD/out ARCH=arm64 STRIP=llvm-strip INSTALL_MOD_PATH=$PWD/modules_out INSTALL_MOD_STRIP=1 modules_install
           tar -czf modules.tar.gz -C modules_out .
 
       - name: Upload Image & Modules Artifact
